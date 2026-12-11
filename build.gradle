@@ -8,7 +8,7 @@ plugins {
 }
 
 group = 'com.flexcodelabs'
-version = '0.0.87'
+version = '0.0.88'
 description = 'Flextuma App'
 
 java {

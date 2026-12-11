@@ -20,7 +20,8 @@ import java.util.Set;
 
 /**
  * Fans one routed WhatsApp payload out to every receiving system of its number: the config's own
- * callback URL, the number's extra forwarding targets, then the targets of its shared Meta app.
+ * callback URL, the number's extra forwarding targets, then the targets of its shared Meta app
+ * (minus any switched off for this number).
  * Each gets its own relay delivery (and retries); a URL listed twice is only relayed once.
  */
 @Slf4j
@@ -54,7 +55,7 @@ public class WhatsAppRelayQueue {
                 .forEach(target -> addIfNew(destinations, seenUrls, target.getUrl(), target));
         WhatsAppMetaApp app = config.getMetaApp();
         if (app != null && app.getId() != null) {
-            targetRepository.findActiveByMetaAppId(app.getId())
+            targetRepository.findActiveByMetaAppIdForConfig(app.getId(), config.getId())
                     .forEach(target -> addIfNew(destinations, seenUrls, target.getUrl(), target));
         }
         return destinations;

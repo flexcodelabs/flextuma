@@ -84,6 +84,7 @@ public class WhatsAppMetaAppService extends BaseService<WhatsAppMetaApp> {
             relayDeliveryRepository.cancelPendingForTarget(targetId);
             relayDeliveryRepository.detachTarget(targetId);
         }
+        forwardingTargetRepository.deleteExclusionsByMetaAppId(app.getId());
         forwardingTargetRepository.deleteByMetaAppId(app.getId());
         return super.delete(id);
     }
