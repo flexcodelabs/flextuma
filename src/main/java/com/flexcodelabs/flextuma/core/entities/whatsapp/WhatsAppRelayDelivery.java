@@ -1,5 +1,6 @@
 package com.flexcodelabs.flextuma.core.entities.whatsapp;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.flexcodelabs.flextuma.core.entities.base.Owner;
 import com.flexcodelabs.flextuma.core.enums.WhatsAppRelayStatus;
 import jakarta.persistence.Column;
@@ -32,6 +33,18 @@ public class WhatsAppRelayDelivery extends Owner {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "config", nullable = false)
     private WhatsAppWebhookConfig config;
+
+    /** The extra destination this delivery goes to; null for the number's own callback URL
+     * (or once the destination has been removed). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "target")
+    @JsonIgnoreProperties({ "createdBy", "updatedBy", "config", "metaApp" })
+    private WhatsAppForwardingTarget target;
+
+    /** Endpoint captured when the delivery was queued; null on rows queued before fan-out existed,
+     * which fall back to the config's current callback URL. */
+    @Column(name = "url", columnDefinition = "TEXT")
+    private String url;
 
     @Column(columnDefinition = "TEXT", nullable = false)
     private String payload;

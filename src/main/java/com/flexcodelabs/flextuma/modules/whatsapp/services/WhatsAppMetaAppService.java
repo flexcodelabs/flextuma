@@ -2,7 +2,9 @@ package com.flexcodelabs.flextuma.modules.whatsapp.services;
 
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppMetaApp;
 import com.flexcodelabs.flextuma.core.helpers.TokenGenerator;
+import com.flexcodelabs.flextuma.core.repositories.WhatsAppForwardingTargetRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppMetaAppRepository;
+import com.flexcodelabs.flextuma.core.repositories.WhatsAppRelayDeliveryRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppWebhookConfigRepository;
 import com.flexcodelabs.flextuma.core.services.BaseService;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,8 @@ public class WhatsAppMetaAppService extends BaseService<WhatsAppMetaApp> {
 
     private final WhatsAppMetaAppRepository repository;
     private final WhatsAppWebhookConfigRepository configRepository;
+    private final WhatsAppForwardingTargetRepository forwardingTargetRepository;
+    private final WhatsAppRelayDeliveryRepository relayDeliveryRepository;
     @Value("${flextuma.public-base-url:}") private String publicBaseUrl;
 
     @Override protected JpaRepository<WhatsAppMetaApp, UUID> getRepository() { return repository; }
@@ -68,13 +72,19 @@ public class WhatsAppMetaAppService extends BaseService<WhatsAppMetaApp> {
     }
 
     /** Linked webhook configurations are detached rather than deleted: each keeps working through
-     * its own per-number callback URL (and its own app secret, if set). */
+     * its own per-number callback URL (and its own app secret, if set). The app's own forwarding
+     * targets go with it; their queued deliveries are cancelled. */
     @Override
     @Transactional
     public Map<String, String> delete(UUID id) {
         checkPermission(getDeletePermission());
         WhatsAppMetaApp app = findAccessibleById(id);
         configRepository.detachMetaApp(app.getId());
+        for (UUID targetId : forwardingTargetRepository.findIdsByMetaAppId(app.getId())) {
+            relayDeliveryRepository.cancelPendingForTarget(targetId);
+            relayDeliveryRepository.detachTarget(targetId);
+        }
+        forwardingTargetRepository.deleteByMetaAppId(app.getId());
         return super.delete(id);
     }
 

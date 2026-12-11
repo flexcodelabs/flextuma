@@ -1,12 +1,8 @@
 package com.flexcodelabs.flextuma.modules.whatsapp.services.webhook;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppMetaApp;
-import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppRelayDelivery;
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppWebhookConfig;
 import com.flexcodelabs.flextuma.core.helpers.HmacUtil;
-import com.flexcodelabs.flextuma.core.repositories.WhatsAppRelayDeliveryRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppWebhookConfigRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,11 +22,10 @@ public class WhatsAppWebhookProcessor {
     private static final String SIGNATURE_PREFIX = "sha256=";
 
     private final WhatsAppWebhookConfigRepository configRepository;
-    private final WhatsAppRelayDeliveryRepository relayDeliveryRepository;
     private final WhatsAppWebhookEventRecorder eventRecorder;
     private final WhatsAppStatusUpdater statusUpdater;
     private final WhatsAppInboundMessageIngestor inboundMessageIngestor;
-    private final ObjectMapper objectMapper;
+    private final WhatsAppRelayQueue relayQueue;
 
     public void process(WhatsAppWebhookConfig config, Map<String, Object> payload) {
         config.setLastEventAt(LocalDateTime.now());
@@ -42,7 +37,7 @@ public class WhatsAppWebhookProcessor {
         statusUpdater.updateDeliveryStatus(payload);
         inboundMessageIngestor.ingest(config, payload);
         statusUpdater.updateTemplateStatus(config, payload);
-        relay(config, payload);
+        relayQueue.enqueue(config, payload);
         log.info("Processed WhatsApp webhook for config [{}]: {} change(s)", config.getId(), WhatsAppPayloads.changes(payload).size());
     }
 
@@ -70,21 +65,6 @@ public class WhatsAppWebhookProcessor {
         } catch (GeneralSecurityException e) {
             log.warn("Unable to compute WhatsApp webhook signature: {}", e.getMessage());
             return false;
-        }
-    }
-
-    private void relay(WhatsAppWebhookConfig config, Map<String, Object> payload) {
-        if (isBlank(config.getCallbackUrl())) {
-            return;
-        }
-        try {
-            WhatsAppRelayDelivery delivery = new WhatsAppRelayDelivery();
-            delivery.setConfig(config);
-            delivery.setCreatedBy(config.getCreatedBy());
-            delivery.setPayload(objectMapper.writeValueAsString(payload));
-            relayDeliveryRepository.save(delivery);
-        } catch (JsonProcessingException | RuntimeException e) {
-            log.warn("Unable to queue WhatsApp relay for config [{}]: {}", config.getId(), e.getMessage());
         }
     }
 

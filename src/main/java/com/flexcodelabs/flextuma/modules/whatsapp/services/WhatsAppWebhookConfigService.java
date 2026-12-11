@@ -8,7 +8,9 @@ import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppMetaApp;
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppWebhookConfig;
 import com.flexcodelabs.flextuma.core.enums.WhatsAppRelayStatus;
 import com.flexcodelabs.flextuma.core.helpers.CurrentUserResolver;
+import com.flexcodelabs.flextuma.core.helpers.HttpsUrlValidator;
 import com.flexcodelabs.flextuma.core.repositories.SmsConnectorRepository;
+import com.flexcodelabs.flextuma.core.repositories.WhatsAppForwardingTargetRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppInboxMessageRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppMetaAppRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppRelayDeliveryRepository;
@@ -26,7 +28,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -52,6 +53,7 @@ public class WhatsAppWebhookConfigService extends BaseService<WhatsAppWebhookCon
     private final WhatsAppRelayDeliveryRepository relayDeliveryRepository;
     private final CurrentUserResolver currentUserResolver;
     private final WhatsAppEventRetentionPolicy eventRetentionPolicy;
+    private final WhatsAppForwardingTargetRepository forwardingTargetRepository;
     @Value("${flextuma.public-base-url:}") private String publicBaseUrl;
     protected JpaRepository<WhatsAppWebhookConfig, UUID> getRepository() { return repository; }
     protected JpaSpecificationExecutor<WhatsAppWebhookConfig> getRepositoryAsExecutor() { return repository; }
@@ -88,6 +90,8 @@ public class WhatsAppWebhookConfigService extends BaseService<WhatsAppWebhookCon
         if (inboxMessageRepository.existsByConfigId(entity.getId()) || relayDeliveryRepository.existsByConfigId(entity.getId())) {
             throw new IllegalStateException("This number has message history, so it can't be removed. Pause it instead.");
         }
+        // A number without relay history has no deliveries pointing at its forwarding targets.
+        forwardingTargetRepository.deleteByConfigId(entity.getId());
     }
 
     private void provisionMetaCallback(WhatsAppWebhookConfig entity) {
@@ -108,12 +112,7 @@ public class WhatsAppWebhookConfigService extends BaseService<WhatsAppWebhookCon
     }
 
     private void validateCallbackUrl(WhatsAppWebhookConfig entity) {
-        String callbackUrl = entity.getCallbackUrl();
-        if (callbackUrl == null || callbackUrl.isBlank()) return;
-        try {
-            URI uri = URI.create(callbackUrl);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) throw new IllegalArgumentException();
-        } catch (Exception e) { throw new IllegalArgumentException("callbackUrl must be an absolute HTTPS URL"); }
+        HttpsUrlValidator.requireHttpsIfPresent(entity.getCallbackUrl(), "callbackUrl");
     }
 
     // The linked connector supplies the Meta access token WhatsAppMediaService uses to download
