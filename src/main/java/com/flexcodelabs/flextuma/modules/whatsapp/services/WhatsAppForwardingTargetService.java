@@ -71,6 +71,8 @@ public class WhatsAppForwardingTargetService extends BaseService<WhatsAppForward
         HttpsUrlValidator.requireHttpsIfPresent(entity.getUrl(), "url");
         entity.setConfig(old.getConfig());
         entity.setMetaApp(old.getMetaApp());
+        // Exclusions change only through setExcluded; a plain update (e.g. pause) must keep them.
+        entity.setExcludedConfigIds(old.getExcludedConfigIds());
         if (entity.getSigningSecret() != null && entity.getSigningSecret().contains(MASK)) {
             entity.setSigningSecret(old.getSigningSecret());
         }
@@ -85,7 +87,32 @@ public class WhatsAppForwardingTargetService extends BaseService<WhatsAppForward
         WhatsAppForwardingTarget target = findAccessibleById(id);
         relayDeliveryRepository.cancelPendingForTarget(target.getId());
         relayDeliveryRepository.detachTarget(target.getId());
+        repository.deleteExclusionsByTargetId(target.getId());
         return super.delete(id);
+    }
+
+    /** Switches an app-level target off (excluded = true) or back on for one of the app's numbers;
+     * the rest of the app's numbers keep relaying to it. */
+    @Transactional
+    public WhatsAppForwardingTarget setExcluded(UUID targetId, UUID configId, boolean excluded) {
+        checkPermission(getUpdatePermission());
+        WhatsAppForwardingTarget target = findAccessibleById(targetId);
+        if (target.getMetaApp() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Only app-wide destinations can be switched off for a single number");
+        }
+        WhatsAppWebhookConfig config = ownedConfig(configId);
+        if (config.getMetaApp() == null || !config.getMetaApp().getId().equals(target.getMetaApp().getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This number is not in the destination's Meta app");
+        }
+        if (excluded) {
+            target.getExcludedConfigIds().add(configId);
+        } else {
+            target.getExcludedConfigIds().remove(configId);
+        }
+        WhatsAppForwardingTarget saved = repository.save(target);
+        initializeAssociationsForResponse(saved);
+        return saved;
     }
 
     private WhatsAppWebhookConfig ownedConfig(UUID id) {

@@ -73,7 +73,7 @@ class WhatsAppRelayQueueTest {
         WhatsAppForwardingTarget numberTarget = target("https://crm.example.com/wa");
         WhatsAppForwardingTarget appTarget = target("https://analytics.example.com/wa");
         when(targetRepository.findActiveByConfigId(config.getId())).thenReturn(List.of(numberTarget));
-        when(targetRepository.findActiveByMetaAppId(app.getId())).thenReturn(List.of(appTarget));
+        when(targetRepository.findActiveByMetaAppIdForConfig(app.getId(), config.getId())).thenReturn(List.of(appTarget));
 
         queue.enqueue(config, PAYLOAD);
 

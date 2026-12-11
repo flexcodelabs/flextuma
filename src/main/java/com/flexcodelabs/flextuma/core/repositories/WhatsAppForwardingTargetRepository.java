@@ -17,8 +17,11 @@ public interface WhatsAppForwardingTargetRepository extends BaseRepository<Whats
     @Query("SELECT t FROM WhatsAppForwardingTarget t WHERE t.config.id = :configId AND t.active = true ORDER BY t.created ASC")
     List<WhatsAppForwardingTarget> findActiveByConfigId(@Param("configId") UUID configId);
 
-    @Query("SELECT t FROM WhatsAppForwardingTarget t WHERE t.metaApp.id = :metaAppId AND t.active = true ORDER BY t.created ASC")
-    List<WhatsAppForwardingTarget> findActiveByMetaAppId(@Param("metaAppId") UUID metaAppId);
+    /** The app's active targets that are not switched off for this number. */
+    @Query("SELECT t FROM WhatsAppForwardingTarget t WHERE t.metaApp.id = :metaAppId AND t.active = true"
+            + " AND :configId NOT MEMBER OF t.excludedConfigIds ORDER BY t.created ASC")
+    List<WhatsAppForwardingTarget> findActiveByMetaAppIdForConfig(@Param("metaAppId") UUID metaAppId,
+            @Param("configId") UUID configId);
 
     @Query("SELECT t.id FROM WhatsAppForwardingTarget t WHERE t.metaApp.id = :metaAppId")
     List<UUID> findIdsByMetaAppId(@Param("metaAppId") UUID metaAppId);
@@ -26,6 +29,16 @@ public interface WhatsAppForwardingTargetRepository extends BaseRepository<Whats
     @Modifying
     @Query("DELETE FROM WhatsAppForwardingTarget t WHERE t.config.id = :configId")
     int deleteByConfigId(@Param("configId") UUID configId);
+
+    /** Bulk deletes skip the element collection, so its rows are removed first. */
+    @Modifying
+    @Query(value = "DELETE FROM whatsapp_forwarding_target_exclusion WHERE target IN"
+            + " (SELECT id FROM whatsapp_forwarding_target WHERE meta_app = :metaAppId)", nativeQuery = true)
+    int deleteExclusionsByMetaAppId(@Param("metaAppId") UUID metaAppId);
+
+    @Modifying
+    @Query(value = "DELETE FROM whatsapp_forwarding_target_exclusion WHERE target = :targetId", nativeQuery = true)
+    int deleteExclusionsByTargetId(@Param("targetId") UUID targetId);
 
     @Modifying
     @Query("DELETE FROM WhatsAppForwardingTarget t WHERE t.metaApp.id = :metaAppId")
