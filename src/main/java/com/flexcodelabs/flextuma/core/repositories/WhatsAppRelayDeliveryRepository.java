@@ -30,4 +30,14 @@ public interface WhatsAppRelayDeliveryRepository extends BaseRepository<WhatsApp
     int claimPendingDelivery(@Param("id") UUID id,
             @Param("pending") WhatsAppRelayStatus pending,
             @Param("processing") WhatsAppRelayStatus processing);
+
+    @Modifying
+    @Query("UPDATE WhatsAppRelayDelivery d SET d.status = com.flexcodelabs.flextuma.core.enums.WhatsAppRelayStatus.FAILED,"
+            + " d.nextRetryAt = null, d.lastError = 'Destination removed'"
+            + " WHERE d.target.id = :targetId AND d.status = com.flexcodelabs.flextuma.core.enums.WhatsAppRelayStatus.PENDING")
+    int cancelPendingForTarget(@Param("targetId") UUID targetId);
+
+    @Modifying
+    @Query("UPDATE WhatsAppRelayDelivery d SET d.target = null WHERE d.target.id = :targetId")
+    int detachTarget(@Param("targetId") UUID targetId);
 }

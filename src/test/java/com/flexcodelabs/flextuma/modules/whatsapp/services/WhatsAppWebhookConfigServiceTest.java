@@ -9,6 +9,7 @@ import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppWebhookConfig;
 import com.flexcodelabs.flextuma.core.enums.WhatsAppRelayStatus;
 import com.flexcodelabs.flextuma.core.helpers.CurrentUserResolver;
 import com.flexcodelabs.flextuma.core.repositories.SmsConnectorRepository;
+import com.flexcodelabs.flextuma.core.repositories.WhatsAppForwardingTargetRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppInboxMessageRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppMetaAppRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppRelayDeliveryRepository;
@@ -68,6 +69,9 @@ class WhatsAppWebhookConfigServiceTest {
 
     @Spy
     private WhatsAppEventRetentionPolicy eventRetentionPolicy = new WhatsAppEventRetentionPolicy(30, 90);
+
+    @Mock
+    private WhatsAppForwardingTargetRepository forwardingTargetRepository;
 
     @InjectMocks
     private WhatsAppWebhookConfigService service;

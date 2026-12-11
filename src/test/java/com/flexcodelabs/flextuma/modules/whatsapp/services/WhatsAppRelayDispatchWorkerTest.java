@@ -1,6 +1,8 @@
 package com.flexcodelabs.flextuma.modules.whatsapp.services;
 
+import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppForwardingTarget;
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppRelayDelivery;
+import com.flexcodelabs.flextuma.core.helpers.HmacUtil;
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppWebhookConfig;
 import com.flexcodelabs.flextuma.core.enums.WhatsAppRelayStatus;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppRelayDeliveryRepository;
@@ -10,9 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
@@ -212,5 +216,39 @@ class WhatsAppRelayDispatchWorkerTest {
         worker.dispatch();
 
         verify(deliveryRepository, never()).save(any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void dispatch_shouldPostToTargetUrlSignedWithTargetSecret_whenDeliveryHasTarget() throws Exception {
+        WhatsAppRelayDelivery delivery = pendingDelivery();
+        delivery.getConfig().setSigningSecret("config-secret");
+        WhatsAppForwardingTarget target = new WhatsAppForwardingTarget();
+        target.setUrl("https://crm.example.com/wa");
+        target.setSigningSecret("target-secret");
+        delivery.setTarget(target);
+        delivery.setUrl(target.getUrl());
+        stubDue(delivery);
+        when(restTemplate.postForEntity(any(String.class), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        worker.dispatch();
+
+        ArgumentCaptor<HttpEntity<String>> entity = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(restTemplate).postForEntity(eq("https://crm.example.com/wa"), entity.capture(), eq(Void.class));
+        String expected = "sha256=" + HmacUtil.sha256Hex(delivery.getPayload(), "target-secret");
+        assertEquals(expected, entity.getValue().getHeaders().getFirst("X-Flextuma-Signature-256"));
+    }
+
+    @Test
+    void dispatch_shouldFallBackToConfigCallbackUrl_whenLegacyDeliveryHasNoUrl() {
+        WhatsAppRelayDelivery delivery = pendingDelivery();
+        stubDue(delivery);
+        when(restTemplate.postForEntity(any(String.class), any(), eq(Void.class)))
+                .thenReturn(ResponseEntity.ok().build());
+
+        worker.dispatch();
+
+        verify(restTemplate).postForEntity(eq("https://example.com/hook"), any(), eq(Void.class));
     }
 }

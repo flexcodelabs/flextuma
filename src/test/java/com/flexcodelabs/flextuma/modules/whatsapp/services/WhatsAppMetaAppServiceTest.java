@@ -1,7 +1,9 @@
 package com.flexcodelabs.flextuma.modules.whatsapp.services;
 
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppMetaApp;
+import com.flexcodelabs.flextuma.core.repositories.WhatsAppForwardingTargetRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppMetaAppRepository;
+import com.flexcodelabs.flextuma.core.repositories.WhatsAppRelayDeliveryRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppWebhookConfigRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +28,12 @@ class WhatsAppMetaAppServiceTest {
 
     @Mock
     private WhatsAppWebhookConfigRepository configRepository;
+
+    @Mock
+    private WhatsAppForwardingTargetRepository forwardingTargetRepository;
+
+    @Mock
+    private WhatsAppRelayDeliveryRepository relayDeliveryRepository;
 
     @InjectMocks
     private WhatsAppMetaAppService service;

@@ -11,6 +11,8 @@ import com.flexcodelabs.flextuma.core.repositories.SmsLogRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppInboxMessageRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppMetaAppRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppRelayDeliveryRepository;
+import com.flexcodelabs.flextuma.core.repositories.WhatsAppForwardingTargetRepository;
+import com.flexcodelabs.flextuma.modules.whatsapp.services.webhook.WhatsAppRelayQueue;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppTemplateRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppWebhookConfigRepository;
 import com.flexcodelabs.flextuma.core.repositories.WhatsAppWebhookEventRepository;
@@ -55,13 +57,16 @@ class WhatsAppSharedWebhookControllerTest {
     @Mock private WhatsAppMediaService mediaService;
     @Mock private WhatsAppWebhookEventRepository eventRepository;
 
+    @Mock private WhatsAppForwardingTargetRepository forwardingTargetRepository;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private WhatsAppWebhookController controller() {
-        WhatsAppWebhookProcessor processor = new WhatsAppWebhookProcessor(configRepository, relayDeliveryRepository,
+        WhatsAppWebhookProcessor processor = new WhatsAppWebhookProcessor(configRepository,
                 new WhatsAppWebhookEventRecorder(eventRepository, objectMapper),
                 new WhatsAppStatusUpdater(smsLogRepository, templateRepository),
-                new WhatsAppInboundMessageIngestor(inboxMessageRepository, mediaService), objectMapper);
+                new WhatsAppInboundMessageIngestor(inboxMessageRepository, mediaService),
+                new WhatsAppRelayQueue(relayDeliveryRepository, forwardingTargetRepository, objectMapper));
         return new WhatsAppWebhookController(configRepository, metaAppRepository, processor,
                 new WhatsAppSharedWebhookRouter(configRepository), objectMapper);
     }

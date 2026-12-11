@@ -1,5 +1,6 @@
 package com.flexcodelabs.flextuma.modules.whatsapp.services;
 
+import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppForwardingTarget;
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppRelayDelivery;
 import com.flexcodelabs.flextuma.core.entities.whatsapp.WhatsAppWebhookConfig;
 import com.flexcodelabs.flextuma.core.enums.WhatsAppRelayStatus;
@@ -89,8 +90,8 @@ public class WhatsAppRelayDispatchWorker {
         long startedAt = System.currentTimeMillis();
 
         try {
-            restTemplate.postForEntity(config.getCallbackUrl(),
-                    new HttpEntity<>(delivery.getPayload(), buildHeaders(delivery, config)), Void.class);
+            restTemplate.postForEntity(urlOf(delivery),
+                    new HttpEntity<>(delivery.getPayload(), buildHeaders(delivery)), Void.class);
             recordAttempt(delivery, startedAt);
             delivery.setStatus(WhatsAppRelayStatus.SUCCEEDED);
             delivery.setNextRetryAt(null);
@@ -103,11 +104,24 @@ public class WhatsAppRelayDispatchWorker {
         deliveryRepository.save(delivery);
     }
 
-    private HttpHeaders buildHeaders(WhatsAppRelayDelivery delivery, WhatsAppWebhookConfig config) {
+    /** Rows queued before fan-out carry no URL and go to the config's current callback URL. */
+    private static String urlOf(WhatsAppRelayDelivery delivery) {
+        String url = delivery.getUrl();
+        return url == null || url.isBlank() ? delivery.getConfig().getCallbackUrl() : url;
+    }
+
+    /** An extra destination signs with its own secret; the number's own callback URL with the config's. */
+    private static String secretOf(WhatsAppRelayDelivery delivery) {
+        WhatsAppForwardingTarget target = delivery.getTarget();
+        return target != null ? target.getSigningSecret() : delivery.getConfig().getSigningSecret();
+    }
+
+    private HttpHeaders buildHeaders(WhatsAppRelayDelivery delivery) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Flextuma-Event", "whatsapp");
-        String secret = config.getSigningSecret();
+        headers.set("X-Flextuma-Phone-Number-Id", delivery.getConfig().getPhoneNumberId());
+        String secret = secretOf(delivery);
         if (secret != null && !secret.isBlank()) {
             headers.set("X-Flextuma-Signature-256", "sha256=" + sign(delivery.getPayload(), secret));
         }
